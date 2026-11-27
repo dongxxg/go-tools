@@ -4,7 +4,6 @@
 package config
 
 import (
-	"flag"
 	"fmt"
 	"github.com/dongxxg/go-tools/common"
 	"github.com/fsnotify/fsnotify"
@@ -30,28 +29,23 @@ func init() {
 	//从环境变量读取
 	filePath := os.Getenv("CONFIG_PATH")
 	if filePath == "" {
-		//从命令行获取
+		// 库包不在 init() 里抢跑 flag.Parse()：flag 的注册与解析是 main 的职责，
+		// 库层抢跑会把 main 尚未注册的旗标（如 cmd/hidden-stickers 的 -parent/-child）
+		// 当作未定义而整体 exit 2（Tester R-CLI）。配置来源收敛为 CONFIG_PATH 环境变量
+		// 或二进制并列 conf/ 目录约定。
 		if common.WithinUT() { // 如果是测试则不从命令行读取配置
 			return
 		}
-		filePath1 := flag.String("config", "", "Specify the configuration file or folder")
-		flag.Parse()
-		filePath = *filePath1
-		if filePath == "" {
-			// 根据工程目录规范，跟二进制并列有conf目录
-			confDir := filepath.Dir(binPath)
+		// 根据工程目录规范，跟二进制并列有conf目录
+		confDir := filepath.Dir(binPath)
 
-			// 判断是否在debugging
-			if strings.Contains(binPath, "__debug_bin") {
-				confDir, _ = os.Getwd()
-			}
-			// 这样在从其它目录启动可执行文件时，能够找到conf目录
-			confPath = filepath.Join(confDir, "conf")
-			filePath = filepath.Join(confPath, fileName)
-		} else {
-			confPath = filepath.Dir(filePath)
-			fileName = filepath.Base(filePath)
+		// 判断是否在debugging
+		if strings.Contains(binPath, "__debug_bin") {
+			confDir, _ = os.Getwd()
 		}
+		// 这样在从其它目录启动可执行文件时，能够找到conf目录
+		confPath = filepath.Join(confDir, "conf")
+		filePath = filepath.Join(confPath, fileName)
 	} else {
 		confPath = filepath.Dir(filePath)
 		fileName = filepath.Base(filePath)
